@@ -1,11 +1,8 @@
-import base64
 import os
 from functools import wraps
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_sqlalchemy import SQLAlchemy
-import requests
-from werkzeug.utils import secure_filename
 
 load_dotenv()
 
@@ -33,12 +30,6 @@ db = SQLAlchemy(app)
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "123")
 
-# --- KONFIGURASI GITHUB API ---
-GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
-REPO_OWNER = "oktaviandwipramudya504-sys"
-REPO_NAME = "kos-yevia-baru"
-BRANCH = "main"
-
 
 # --- MODEL DATABASE ---
 class Kamar(db.Model):
@@ -64,7 +55,7 @@ class Keuangan(db.Model):
     keterangan = db.Column(db.String(200), nullable=False)
     tipe = db.Column(db.String(20), nullable=False)  # Masuk / Keluar
     jumlah = db.Column(db.Integer, nullable=False)
-    bukti = db.Column(db.String(300), nullable=True)  # Menyimpan URL publik GitHub
+    bukti = db.Column(db.String(300), nullable=True)
 
 
 # Buat tabel otomatis dalam application context (aman jika DB sedang cold-start)
@@ -241,53 +232,6 @@ def hapus_penghuni(penghuni_id):
     return redirect(url_for("penghuni"))
 
 
-def _upload_bukti_ke_github(file_storage):
-    if not GITHUB_TOKEN:
-        print("GAGAL UPLOAD GITHUB: GITHUB_TOKEN belum diatur.")
-        return None
-
-    raw_name = secure_filename(file_storage.filename or "")
-    filename = (raw_name or file_storage.filename).replace(" ", "_")
-    file_content = file_storage.read()
-    if not file_content:
-        return None
-
-    encoded_content = base64.b64encode(file_content).decode("utf-8")
-    path_in_repo = f"static/uploads/{filename}"
-    url = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/contents/{path_in_repo}"
-
-    headers = {
-        "Authorization": f"Bearer {GITHUB_TOKEN}",
-        "Accept": "application/vnd.github.v3+json",
-    }
-
-    try:
-        check_response = requests.get(url, headers=headers, timeout=15)
-        sha = (
-            check_response.json().get("sha")
-            if check_response.status_code == 200
-            else None
-        )
-
-        payload = {
-            "message": f"Upload otomatis bukti pembayaran {filename}",
-            "content": encoded_content,
-            "branch": BRANCH,
-        }
-        if sha:
-            payload["sha"] = sha
-
-        response = requests.put(url, json=payload, headers=headers, timeout=20)
-        if response.status_code in (200, 201):
-            return f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/{BRANCH}/{path_in_repo}"
-
-        print(f"GAGAL UPLOAD GITHUB: {response.status_code} - {response.text}")
-    except Exception as exc:
-        print(f"ERROR REQUEST GITHUB: {exc!r}")
-
-    return None
-
-
 @app.route("/keuangan", methods=["GET", "POST"])
 @login_required
 def keuangan():
@@ -300,23 +244,13 @@ def keuangan():
         except (TypeError, ValueError):
             jumlah = 0
 
-        file = request.files.get("bukti")
-        image_url = None
-        if file and file.filename:
-            image_url = _upload_bukti_ke_github(file)
-            if not image_url:
-                flash(
-                    "Bukti gagal diupload ke GitHub, transaksi tetap dicoba disimpan.",
-                    "error",
-                )
-
         try:
             new_entry = Keuangan(
                 tanggal=tanggal or "-",
                 keterangan=keterangan or "-",
                 tipe=tipe,
                 jumlah=jumlah,
-                bukti=image_url,
+                bukti=None,
             )
             db.session.add(new_entry)
             db.session.commit()
