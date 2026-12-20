@@ -181,12 +181,12 @@ def hapus_kamar(kamar_id):
 def penghuni():
     if request.method == "POST":
         nama = (request.form.get("nama") or "").strip()
-        kamar_pilih = (request.form.get("kamar") or "").strip()
+        kamar_pilih = (request.form.get("kamar") or "-").strip() or "-"
         telepon = (request.form.get("telepon") or "").strip()
         masuk = (request.form.get("masuk") or "").strip()
 
-        if not nama or not kamar_pilih:
-            flash("Nama penghuni dan nomor kamar wajib diisi.", "error")
+        if not nama:
+            flash("Nama penghuni wajib diisi.", "error")
             return redirect(url_for("penghuni"))
 
         try:
@@ -198,11 +198,11 @@ def penghuni():
             )
             db.session.add(new_penghuni)
 
-            # Update status kamar jadi Terisi
-            target_kamar = Kamar.query.filter_by(nomor=kamar_pilih).first()
-            if target_kamar:
-                target_kamar.status = "Terisi"
-                target_kamar.penghuni = nama
+            if kamar_pilih != "-":
+                target_kamar = Kamar.query.filter_by(nomor=kamar_pilih).first()
+                if target_kamar:
+                    target_kamar.status = "Terisi"
+                    target_kamar.penghuni = nama
 
             db.session.commit()
             flash("Penghuni berhasil ditambahkan.", "success")
@@ -225,11 +225,11 @@ def penghuni():
 def hapus_penghuni(penghuni_id):
     target_penghuni = Penghuni.query.get_or_404(penghuni_id)
     try:
-        # Kembalikan status kamar jadi Kosong
-        target_kamar = Kamar.query.filter_by(nomor=target_penghuni.kamar).first()
-        if target_kamar:
-            target_kamar.status = "Kosong"
-            target_kamar.penghuni = "-"
+        if target_penghuni.kamar and target_penghuni.kamar != "-":
+            target_kamar = Kamar.query.filter_by(nomor=target_penghuni.kamar).first()
+            if target_kamar:
+                target_kamar.status = "Kosong"
+                target_kamar.penghuni = "-"
 
         db.session.delete(target_penghuni)
         db.session.commit()
@@ -305,7 +305,10 @@ def keuangan():
         if file and file.filename:
             image_url = _upload_bukti_ke_github(file)
             if not image_url:
-                flash("Bukti gagal diupload ke GitHub, transaksi tetap dicoba disimpan.", "error")
+                flash(
+                    "Bukti gagal diupload ke GitHub, transaksi tetap dicoba disimpan.",
+                    "error",
+                )
 
         try:
             new_entry = Keuangan(

@@ -34,26 +34,15 @@
                 <h5 class="card-title mb-3">Check-in Penghuni Baru</h5>
                 <form method="POST">
                     <div class="row g-3">
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <label class="form-label">Nama Lengkap</label>
                             <input type="text" name="nama" class="form-control" required>
                         </div>
-                        <div class="col-md-3">
-                            <label class="form-label">Pilih Kamar Kosong</label>
-                            <select name="kamar" class="form-select" required>
-                                <option value="" disabled selected>Pilih Kamar</option>
-                                {% for k in kamar_list %}
-                                    {% if k.status == 'Kosong' %}
-                                        <option value="{{ k.nomor }}">Kamar {{ k.nomor }}</option>
-                                    {% endif %}
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <label class="form-label">No. Telepon/WA</label>
                             <input type="text" name="telepon" class="form-control" required>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <label class="form-label">Tanggal Masuk</label>
                             <input type="date" name="masuk" class="form-control" required>
                         </div>
